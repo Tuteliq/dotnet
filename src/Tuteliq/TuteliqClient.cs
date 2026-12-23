@@ -154,16 +154,17 @@ public class TuteliqClient : IDisposable
     {
         ValidateMessagesCount(input.Messages.Count);
 
-        var messages = input.Messages.Select(m => new Dictionary<string, string>
-        {
-            ["sender_role"] = m.Role.ToApiString(),
-            ["text"] = m.Content
-        }).ToList();
+        var messages = input.Messages.Select(GroomingMessageBody).ToList();
 
         var body = new Dictionary<string, object?> { ["messages"] = messages };
 
         var context = new Dictionary<string, object>();
         if (input.ChildAge.HasValue) context["child_age"] = input.ChildAge.Value;
+        if (input.ChildAgeSource.HasValue) context["child_age_source"] = input.ChildAgeSource.Value.ToApiString();
+        if (input.ParticipantAge.HasValue) context["participant_age"] = input.ParticipantAge.Value;
+        if (input.ParticipantAgeSource.HasValue) context["participant_age_source"] = input.ParticipantAgeSource.Value.ToApiString();
+        if (input.FirstContact?.Time is { } firstContactAt) context["first_contact_at"] = Instant(firstContactAt);
+        if (input.FirstContact?.Seconds is { } elapsed) context["first_contact_elapsed_seconds"] = elapsed;
         context["platform"] = ResolvePlatform(input.Context?.Platform);
         body["context"] = context;
 
@@ -171,6 +172,23 @@ public class TuteliqClient : IDisposable
 
         return await PostAsync<GroomingResult>("/api/v1/safety/grooming", body, ct);
     }
+
+    private static Dictionary<string, object> GroomingMessageBody(GroomingMessage message)
+    {
+        var body = new Dictionary<string, object>
+        {
+            ["sender_role"] = message.Role.ToApiString(),
+            ["text"] = message.Content
+        };
+        if (message.SenderAge.HasValue) body["sender_age"] = message.SenderAge.Value;
+        if (message.SenderAgeSource.HasValue) body["sender_age_source"] = message.SenderAgeSource.Value.ToApiString();
+        if (message.Timestamp.HasValue) body["timestamp"] = Instant(message.Timestamp.Value);
+        return body;
+    }
+
+    /// <summary>A date and time with its offset, as the API reads one: 2026-12-22T11:00:00+01:00.</summary>
+    private static string Instant(DateTimeOffset value) =>
+        value.ToString("yyyy-MM-dd'T'HH:mm:sszzz", CultureInfo.InvariantCulture);
 
     /// <summary>
     /// Detect unsafe content (self-harm, violence, hate speech, etc.).

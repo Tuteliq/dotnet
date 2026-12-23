@@ -66,6 +66,18 @@ public class GroomingMessage
     /// <summary>Message content.</summary>
     public string Content { get; set; } = "";
 
+    /// <summary>Age of this message's sender.</summary>
+    public int? SenderAge { get; set; }
+
+    /// <summary>How <see cref="SenderAge"/> is known. Send only with <see cref="SenderAge"/>.</summary>
+    public AgeSource? SenderAgeSource { get; set; }
+
+    /// <summary>
+    /// When this message was sent, sent with its offset. Read only with a <see cref="Tuteliq.FirstContact"/>,
+    /// to measure the time from first contact to the latest message.
+    /// </summary>
+    public DateTimeOffset? Timestamp { get; set; }
+
     public GroomingMessage() { }
 
     public GroomingMessage(MessageRole role, string content)
@@ -73,6 +85,29 @@ public class GroomingMessage
         Role = role;
         Content = content;
     }
+}
+
+/// <summary>
+/// When the participants of a grooming conversation first made contact: a date and time, or the
+/// seconds since. A recent first contact keeps an alert from being lowered on the grounds that the
+/// people seem to know each other already. It never lowers anything; leave it out and nothing changes.
+/// </summary>
+public sealed class FirstContact
+{
+    internal DateTimeOffset? Time { get; }
+    internal double? Seconds { get; }
+
+    private FirstContact(DateTimeOffset? time, double? seconds)
+    {
+        Time = time;
+        Seconds = seconds;
+    }
+
+    /// <summary>The date and time of first contact, sent with its offset.</summary>
+    public static FirstContact At(DateTimeOffset time) => new(time, null);
+
+    /// <summary>The seconds from first contact to the last message in the request.</summary>
+    public static FirstContact ElapsedSeconds(double seconds) => new(null, seconds);
 }
 
 /// <summary>
@@ -137,6 +172,17 @@ public class DetectGroomingInput
     public List<GroomingMessage> Messages { get; set; } = new();
     /// <summary>Age of the child in the conversation.</summary>
     public int? ChildAge { get; set; }
+    /// <summary>How <see cref="ChildAge"/> is known. Send only with <see cref="ChildAge"/>.</summary>
+    public AgeSource? ChildAgeSource { get; set; }
+    /// <summary>Age of the non-minor participant, when known (e.g. on age-verified platforms).</summary>
+    public int? ParticipantAge { get; set; }
+    /// <summary>
+    /// How <see cref="ParticipantAge"/> is known. Send only with <see cref="ParticipantAge"/>.
+    /// An unproven adult <see cref="ParticipantAge"/> is still used to read the age gap.
+    /// </summary>
+    public AgeSource? ParticipantAgeSource { get; set; }
+    /// <summary>When the participants first made contact.</summary>
+    public FirstContact? FirstContact { get; set; }
     public AnalysisContext? Context { get; set; }
     /// <summary>Your unique identifier for correlation with your systems (max 255 chars).</summary>
     public string? ExternalId { get; set; }
