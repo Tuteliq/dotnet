@@ -275,11 +275,8 @@ public class TuteliqClient : IDisposable
 
         var summary = findings.Count == 0 ? "No safety concerns detected." : string.Join(". ", findings);
 
-        string recommendedAction = "none";
-        var actions = new List<string?> { bullyingResult?.RecommendedAction, unsafeResult?.RecommendedAction };
-        if (actions.Contains("immediate_intervention")) recommendedAction = "immediate_intervention";
-        else if (actions.Contains("flag_for_moderator")) recommendedAction = "flag_for_moderator";
-        else if (actions.Contains("monitor")) recommendedAction = "monitor";
+        // The combined action: the strongest of the results.
+        var recommendedAction = RecommendedActions.Strongest(new[] { bullyingResult?.RecommendedAction, unsafeResult?.RecommendedAction });
 
         return new AnalyzeResult
         {
