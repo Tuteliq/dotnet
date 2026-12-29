@@ -169,6 +169,8 @@ var result = await client.DetectGroomingAsync(new DetectGroomingInput
         new(MessageRole.Unknown, "cool, do you have instagram?"),
     },
     ChildAge = 12,
+    ChildAgeSource = AgeSource.Verified,  // optional: how ChildAge is known
+    FirstContact = FirstContact.At(DateTimeOffset.Parse("2026-12-22T10:00:00Z")),  // optional
     Context = new AnalysisContext { Platform = "Discord" }
 });
 
@@ -188,6 +190,10 @@ if (result.MessageAnalysis is not null)
         Console.WriteLine($"Message {m.MessageIndex}: risk={m.RiskScore}, flags=[{string.Join(", ", m.Flags)}], summary={m.Summary}");
 }
 ```
+
+**How each age is known.** `ChildAgeSource`, `ParticipantAgeSource` and, per message, `SenderAgeSource` say whether that age is `Verified`, `Estimated`, `SelfDeclared` or `Unknown`. Send a source only with its age. Only a verified adult age, or one sent with no source, is taken as showing that the person is an adult. `ParticipantAge` and the per-message `SenderAge` are the other participant's and each sender's ages.
+
+**First contact.** `FirstContact.At(time)` or `FirstContact.ElapsedSeconds(seconds)` says when the participants first made contact. Message `Timestamp`s are read with it. Times are sent with their offset. It never lowers an alert; leave it out and nothing changes.
 
 ### Unsafe Content Detection
 

@@ -262,6 +262,90 @@ public class GroomingDetectionTests
         Assert.Equal(0.88, result.Confidence);
     }
 
+    private static async Task<JsonElement> SentGroomingBody(DetectGroomingInput input)
+    {
+        var handler = MockHandler.WithJson(new
+        {
+            grooming_risk = "none", flags = Array.Empty<string>(), confidence = 0.1,
+            rationale = "OK", risk_score = 0.0, recommended_action = "none"
+        });
+        var httpClient = new HttpClient(handler) { BaseAddress = new Uri("https://api.tuteliq.ai") };
+        using var client = new TuteliqClient("test-api-key-1234", httpClient, new TuteliqOptions { Retries = 0 });
+        await client.DetectGroomingAsync(input);
+        return JsonDocument.Parse(handler.RequestBodies.Single()).RootElement;
+    }
+
+    [Fact]
+    public async Task DetectGrooming_sends_the_age_sources_and_the_first_contact_time()
+    {
+        var firstContact = new DateTimeOffset(2026, 12, 22, 11, 0, 0, TimeSpan.FromHours(1));
+        var body = await SentGroomingBody(new DetectGroomingInput
+        {
+            Messages = new List<GroomingMessage>
+            {
+                new(MessageRole.Adult, "hi")
+                {
+                    SenderAge = 34, SenderAgeSource = AgeSource.SelfDeclared,
+                    Timestamp = new DateTimeOffset(2026, 12, 22, 11, 0, 0, TimeSpan.Zero)
+                },
+            },
+            ChildAge = 12, ChildAgeSource = AgeSource.Verified,
+            ParticipantAge = 34, ParticipantAgeSource = AgeSource.Estimated,
+            FirstContact = FirstContact.At(firstContact)
+        });
+
+        var context = body.GetProperty("context");
+        Assert.Equal("verified", context.GetProperty("child_age_source").GetString());
+        Assert.Equal(34, context.GetProperty("participant_age").GetInt32());
+        Assert.Equal("estimated", context.GetProperty("participant_age_source").GetString());
+        Assert.Equal("2026-12-22T11:00:00+01:00", context.GetProperty("first_contact_at").GetString());
+        Assert.False(context.TryGetProperty("first_contact_elapsed_seconds", out _));
+        var message = body.GetProperty("messages")[0];
+        Assert.Equal(34, message.GetProperty("sender_age").GetInt32());
+        Assert.Equal("self_declared", message.GetProperty("sender_age_source").GetString());
+        Assert.Equal("2026-12-22T11:00:00+00:00", message.GetProperty("timestamp").GetString());
+    }
+
+    [Fact]
+    public async Task DetectGrooming_sends_the_elapsed_time_since_first_contact()
+    {
+        var body = await SentGroomingBody(new DetectGroomingInput
+        {
+            Messages = new List<GroomingMessage> { new(MessageRole.Adult, "hi") },
+            FirstContact = FirstContact.ElapsedSeconds(86_400)
+        });
+
+        var context = body.GetProperty("context");
+        Assert.Equal(86_400, context.GetProperty("first_contact_elapsed_seconds").GetDouble());
+        Assert.False(context.TryGetProperty("first_contact_at", out _));
+    }
+
+    [Fact]
+    public async Task DetectGrooming_omits_the_age_sources_and_times_when_not_set()
+    {
+        var body = await SentGroomingBody(new DetectGroomingInput
+        {
+            Messages = new List<GroomingMessage> { new(MessageRole.Adult, "hi") },
+            ChildAge = 12
+        });
+
+        var context = body.GetProperty("context");
+        foreach (var key in new[] { "child_age_source", "participant_age", "participant_age_source", "first_contact_at", "first_contact_elapsed_seconds" })
+            Assert.False(context.TryGetProperty(key, out _), key);
+        var keys = body.GetProperty("messages")[0].EnumerateObject().Select(p => p.Name).OrderBy(n => n).ToArray();
+        Assert.Equal(new[] { "sender_role", "text" }, keys);
+    }
+
+    [Theory]
+    [InlineData(AgeSource.Verified, "verified")]
+    [InlineData(AgeSource.Estimated, "estimated")]
+    [InlineData(AgeSource.SelfDeclared, "self_declared")]
+    [InlineData(AgeSource.Unknown, "unknown")]
+    public void AgeSource_wire_values(AgeSource source, string wire)
+    {
+        Assert.Equal(wire, source.ToApiString());
+    }
+
     [Fact]
     public async Task DetectGrooming_validates_empty_messages()
     {

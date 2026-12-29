@@ -102,6 +102,20 @@ public enum MessageRole
 }
 
 /// <summary>
+/// How a declared age is known. Only an age of 18 or more that is verified, or sent with no
+/// source, is taken as showing that the person is an adult. An estimated, self-declared or
+/// unknown age of 18 or more is not: the conversation is analysed as if that age had not been
+/// sent. An age under 18 is always used. Send a source only with the age it describes.
+/// </summary>
+public enum AgeSource
+{
+    Verified,
+    Estimated,
+    SelfDeclared,
+    Unknown
+}
+
+/// <summary>
 /// Webhook event types.
 /// </summary>
 public enum WebhookEventType
@@ -339,6 +353,14 @@ internal static class EnumExtensions
         MessageRole.Adult => "adult",
         MessageRole.Child => "child",
         MessageRole.Unknown => "unknown",
+        _ => "unknown"
+    };
+
+    public static string ToApiString(this AgeSource value) => value switch
+    {
+        AgeSource.Verified => "verified",
+        AgeSource.Estimated => "estimated",
+        AgeSource.SelfDeclared => "self_declared",
         _ => "unknown"
     };
 
